@@ -3,8 +3,12 @@ package service
 import (
 	"context"
 	"errors"
-	"study/internal/models"
-	"study/internal/repository"
+
+	"github.com/ppmkn/task-manager-backend/internal/constants"
+	"github.com/ppmkn/task-manager-backend/internal/models"
+	"github.com/ppmkn/task-manager-backend/internal/repository"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type UserService struct {
@@ -26,7 +30,7 @@ func (s *UserService) GetAll(ctx context.Context) ([]models.User, error) {
 
 func (s *UserService) GetByID(ctx context.Context, id string) (*models.User, error) {
 	if id == "" {
-		return nil, errors.New("id is required")
+		return nil, constants.ErrIDRequired
 	}
 
 	user, err := s.repo.GetByID(ctx, id)
@@ -35,7 +39,7 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*models.User, err
 	}
 
 	if user == nil {
-		return nil, errors.New("user not found")
+		return nil, constants.ErrUserNotFound
 	}
 
 	return user, nil
@@ -43,7 +47,7 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*models.User, err
 
 func (s *UserService) GetByLogin(ctx context.Context, login string) (*models.User, error) {
 	if login == "" {
-		return nil, errors.New("login is required")
+		return nil, constants.ErrLoginRequired
 	}
 
 	user, err := s.repo.GetByLogin(ctx, login)
@@ -52,7 +56,7 @@ func (s *UserService) GetByLogin(ctx context.Context, login string) (*models.Use
 	}
 
 	if user == nil {
-		return nil, errors.New("user not found")
+		return nil, constants.ErrUserNotFound
 	}
 
 	user.Password = ""
@@ -61,35 +65,44 @@ func (s *UserService) GetByLogin(ctx context.Context, login string) (*models.Use
 
 func (s *UserService) Create(ctx context.Context, user *models.User) error {
 	if user.Login == "" {
-		return errors.New("login is required")
+		return constants.ErrLoginRequired
 	}
 
 	if user.Name == "" {
-		return errors.New("name is required")
+		return errors.New(constants.MsgNameRequired)
 	}
 
 	if user.Password == "" {
-		return errors.New("password is required")
+		return errors.New(constants.MsgPasswordRequired)
 	}
 
 	if len(user.Login) < 6 || len(user.Login) > 18 {
-		return errors.New("login > 6 and < 18 characters")
+		return errors.New(constants.MsgLoginLength)
 	}
 
 	if len(user.Password) < 6 || len(user.Password) > 18 {
-		return errors.New("password > 6 and < 18 characters")
+		return errors.New(constants.MsgPassLength)
 	}
 
 	if user.Role == "" {
 		user.Role = "user"
 	}
 
-	existing, _ := s.repo.GetByLogin(ctx, user.Login)
+	existing, err := s.repo.GetByLogin(ctx, user.Login)
+	if err != nil {
+		return err
+	}
 	if existing != nil {
-		return errors.New("login already exists")
+		return constants.ErrLoginExists
 	}
 
-	err := s.repo.Create(ctx, user)
+	hash, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return errors.New("failed to hash password")
+	}
+	user.Password = string(hash)
+
+	err = s.repo.Create(ctx, user)
 	if err != nil {
 		return err
 	}
@@ -99,7 +112,7 @@ func (s *UserService) Create(ctx context.Context, user *models.User) error {
 
 func (s *UserService) Update(ctx context.Context, id string, user *models.User) error {
 	if id == "" {
-		return errors.New("id is required")
+		return constants.ErrIDRequired
 	}
 
 	existing, err := s.repo.GetByID(ctx, id)
@@ -107,7 +120,7 @@ func (s *UserService) Update(ctx context.Context, id string, user *models.User) 
 		return err
 	}
 	if existing == nil {
-		return errors.New("user not found")
+		return constants.ErrUserNotFound
 	}
 
 	if user.Name != "" {
@@ -116,12 +129,15 @@ func (s *UserService) Update(ctx context.Context, id string, user *models.User) 
 
 	if user.Login != "" {
 		if len(user.Login) < 6 || len(user.Login) > 18 {
-			return errors.New("login > 6 and < 18 characters")
+			return errors.New(constants.MsgLoginLength)
 		}
 
-		existingLogin, _ := s.repo.GetByLogin(ctx, user.Login)
+		existingLogin, err := s.repo.GetByLogin(ctx, user.Login)
+		if err != nil {
+			return err
+		}
 		if existingLogin != nil && existingLogin.ID != id {
-			return errors.New("login already taken")
+			return constants.ErrLoginTaken
 		}
 
 		existing.Login = user.Login
@@ -129,10 +145,14 @@ func (s *UserService) Update(ctx context.Context, id string, user *models.User) 
 
 	if user.Password != "" {
 		if len(user.Password) < 6 || len(user.Password) > 18 {
-			return errors.New("password > 6 and < 18 characters")
+			return errors.New(constants.MsgPassLength)
 		}
 
-		existing.Password = user.Password
+		hash, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
+		if err != nil {
+			return errors.New("failed to hash password")
+		}
+		existing.Password = string(hash)
 	}
 
 	if user.Role != "" {
@@ -149,7 +169,7 @@ func (s *UserService) Update(ctx context.Context, id string, user *models.User) 
 
 func (s *UserService) Delete(ctx context.Context, id string) error {
 	if id == "" {
-		return errors.New("id is required")
+		return constants.ErrIDRequired
 	}
 
 	existing, err := s.repo.GetByID(ctx, id)
@@ -157,7 +177,7 @@ func (s *UserService) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if existing == nil {
-		return errors.New("user not found")
+		return constants.ErrUserNotFound
 	}
 
 	err = s.repo.Delete(ctx, id)

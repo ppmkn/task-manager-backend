@@ -2,15 +2,15 @@ package main
 
 import (
 	"context"
+	"github.com/ppmkn/task-manager-backend/internal/db"
+	"github.com/ppmkn/task-manager-backend/internal/handlers"
+	"github.com/ppmkn/task-manager-backend/internal/repository"
+	"github.com/ppmkn/task-manager-backend/internal/routes"
+	"github.com/ppmkn/task-manager-backend/internal/service"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
-	"study/internal/db"
-	"study/internal/handlers"
-	"study/internal/repository"
-	"study/internal/routes"
-	"study/internal/service"
 	"syscall"
 	"time"
 
@@ -31,9 +31,11 @@ func main() {
 
 	// Инициализация слоев (repo, service, handler)
 	userRepo := repository.NewUserRepository(pool)
+	tokenRepo := repository.NewTokenRepository(pool)
 	//taskRepo := repository.NewTaskRepository(pool)
 
-	authService := service.NewAuthService(userRepo)
+	jwtService := service.NewJWTService()
+	authService := service.NewAuthService(userRepo, tokenRepo, jwtService)
 	userService := service.NewUserService(userRepo)
 	// taskService := service.NewTaskService(taskRepo)
 
@@ -44,11 +46,16 @@ func main() {
 
 	// Инициализация роутов
 	r := gin.Default()
-	routes.SetupRoutes(r, healthHandler, authHandler, userHandler)
+	routes.SetupRoutes(r, healthHandler, authHandler, userHandler, jwtService)
 
-	// Конфигурация сервера
+	// Порт из env, по умолчанию 8080
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
 	srv := &http.Server{
-		Addr:              ":8080",
+		Addr:              ":" + port,
 		Handler:           r,
 		ReadHeaderTimeout: 5 * time.Second,
 	}

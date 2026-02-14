@@ -1,7 +1,9 @@
 package routes
 
 import (
-	"study/internal/handlers"
+	"github.com/ppmkn/task-manager-backend/internal/handlers"
+	"github.com/ppmkn/task-manager-backend/internal/middleware"
+	"github.com/ppmkn/task-manager-backend/internal/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -9,8 +11,9 @@ import (
 func SetupRoutes(
 	r *gin.Engine,
 	healthHandler *handlers.HealthHandler,
-	authHandler	  *handlers.AuthHandler,
-	userHandler   *handlers.UserHandler,
+	authHandler *handlers.AuthHandler,
+	userHandler *handlers.UserHandler,
+	jwtService *service.JWTService,
 ) {
 	// Health Check
 	r.GET("/health", healthHandler.Health)
@@ -19,12 +22,20 @@ func SetupRoutes(
 	// Auth
 	r.POST("/register", authHandler.Register)
 	r.POST("/login", authHandler.Login)
+	r.POST("/refresh", authHandler.Refresh)
 
-	// User
-	r.GET("/users", userHandler.GetAll)
-	r.GET("/users/:id", userHandler.GetByID)
-	r.GET("/users/login/:login", userHandler.GetByLogin)
-	r.POST("/users", userHandler.Create)
-	r.PUT("/users/:id", userHandler.Update)
-	r.DELETE("/users/:id", userHandler.Delete)
+	protected := r.Group("/api")
+	protected.Use(middleware.AuthMiddleware(jwtService))
+	{
+		// Auth
+		protected.POST("/logout", authHandler.Logout)
+		protected.POST("/logout-all", authHandler.LogoutAll)
+		// Users
+		protected.GET("/users", userHandler.GetAll)
+		protected.GET("/users/:id", userHandler.GetByID)
+		protected.GET("/users/login/:login", userHandler.GetByLogin)
+		protected.POST("/users", userHandler.Create)
+		protected.PUT("/users/:id", userHandler.Update)
+		protected.DELETE("/users/:id", userHandler.Delete)
+	}
 }

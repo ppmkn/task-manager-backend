@@ -2,7 +2,8 @@ package repository
 
 import (
 	"context"
-	"study/internal/models"
+
+	"github.com/ppmkn/task-manager-backend/internal/models"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

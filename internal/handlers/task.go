@@ -1,6 +1,6 @@
 package handlers
 
-import "study/internal/service"
+import "github.com/ppmkn/task-manager-backend/internal/service"
 
 type TaskHandler struct {
 	service *service.TaskService

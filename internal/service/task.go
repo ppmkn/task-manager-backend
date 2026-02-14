@@ -1,7 +1,7 @@
 package service
 
 import (
-	"study/internal/repository"
+	"github.com/ppmkn/task-manager-backend/internal/repository"
 )
 
 type TaskService struct {
