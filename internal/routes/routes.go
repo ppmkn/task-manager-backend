@@ -33,9 +33,15 @@ func SetupRoutes(
 		// Users
 		protected.GET("/users", userHandler.GetAll)
 		protected.GET("/users/:id", userHandler.GetByID)
-		protected.GET("/users/login/:login", userHandler.GetByLogin)
-		protected.POST("/users", userHandler.Create)
-		protected.PUT("/users/:id", userHandler.Update)
-		protected.DELETE("/users/:id", userHandler.Delete)
+	}
+
+	adminProtected := r.Group("/api")
+	adminProtected.Use(middleware.AuthMiddleware(jwtService), middleware.RequireRole("admin"))
+	{
+		// Users
+		adminProtected.GET("/users/login/:login", userHandler.GetByLogin)
+		adminProtected.POST("/users", userHandler.Create)
+		adminProtected.PUT("/users/:id", userHandler.Update)
+		adminProtected.DELETE("/users/:id", userHandler.Delete)
 	}
 }
